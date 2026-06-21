@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Spark Radar — Trend Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0F1A;
+    --surface:#131829;
+    --surface-2:#1B2236;
+    --hairline:#232B42;
+    --ember:#F2A93B;
+    --ember-dim:#8A6A2E;
+    --text:#ECEAE3;
+    --text-muted:#7C84A0;
+    --danger:#E0654F;
+    --good:#5FD49A;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(ellipse at top, #11172A 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:48px;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:20px 16px 0;}
+
+  header{display:flex;align-items:center;justify-content:center;padding:8px 0 22px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .radar-mark{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--ember-dim);position:relative;flex-shrink:0;}
+  .radar-mark::before{
+    content:'';position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0deg, var(--ember) 28deg, transparent 60deg);
+    animation:spin 3.5s linear infinite;
+  }
+  .radar-mark::after{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--bg);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .brand-text h1{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;margin:0;letter-spacing:-0.01em;}
+  .brand-text p{margin:0;font-size:11px;color:var(--text-muted);letter-spacing:0.02em;}
+
+  .search-card{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:16px;margin-bottom:18px;}
+  .search-row{display:flex;gap:8px;}
+  .search-row input{flex:1;background:var(--surface-2);border:1px solid var(--hairline);color:var(--text);padding:13px 14px;border-radius:10px;font-size:15px;font-family:'Inter',sans-serif;}
+  .search-row input:focus{outline:none;border-color:var(--ember-dim);}
+  .scan-btn{background:var(--ember);color:#1A1305;border:none;padding:0 18px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;}
+  .scan-btn:disabled{opacity:0.5;}
+  .filters{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .chip{background:var(--surface-2);border:1px solid var(--hairline);color:var(--text-muted);padding:7px 13px;border-radius:20px;font-size:12.5px;cursor:pointer;font-family:'Inter',sans-serif;}
+  .chip.active{background:rgba(242,169,59,0.12);border-color:var(--ember-dim);color:var(--ember);}
+
+  .loading{display:none;flex-direction:column;align-items:center;padding:50px 0;gap:18px;}
+  .loading.show{display:flex;}
+  .loading-radar{width:72px;height:72px;border-radius:50%;border:1px solid var(--hairline);position:relative;}
+  .loading-radar::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg, transparent 0deg, var(--ember) 40deg, transparent 90deg);animation:spin 1.4s linear infinite;}
+  .loading-radar::after{content:'';position:absolute;inset:14px;border-radius:50%;background:var(--bg);}
+  .loading-text{font-size:13px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+
+  .error-box{background:rgba(224,101,79,0.1);border:1px solid rgba(224,101,79,0.35);color:#F2A192;padding:13px 14px;border-radius:11px;font-size:13px;margin-bottom:16px;display:none;line-height:1.5;}
+  .error-box.show{display:block;}
+
+  .opp-card{background:linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 100%);border:1px solid var(--hairline);border-radius:18px;padding:20px;margin-bottom:18px;display:none;}
+  .opp-card.show{display:block;}
+  .opp-top{display:flex;align-items:flex-end;gap:14px;margin-bottom:14px;}
+  .opp-score{font-family:'JetBrains Mono',monospace;font-size:44px;font-weight:600;color:var(--ember);line-height:1;}
+  .opp-meta{flex:1;}
+  .opp-label{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;margin-bottom:2px;}
+  .opp-sub{font-size:11.5px;color:var(--text-muted);}
+  .opp-reasoning{font-size:13.5px;line-height:1.65;color:var(--text);margin-bottom:16px;}
+  .opp-section-label{font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;font-weight:600;}
+  .hook-list{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:7px;}
+  .hook-item{background:var(--surface-2);border:1px solid var(--hairline);border-radius:10px;padding:11px 12px;font-size:13.5px;line-height:1.5;cursor:pointer;position:relative;}
+  .hook-item:active{border-color:var(--ember-dim);}
+  .hook-item .copied-tag{position:absolute;top:8px;right:10px;font-size:10px;color:var(--good);opacity:0;font-family:'JetBrains Mono',monospace;}
+  .hook-item.copied .copied-tag{opacity:1;}
+  .related-row{display:flex;gap:7px;flex-wrap:wrap;}
+  .related-chip{background:transparent;border:1px solid var(--hairline);color:var(--text-muted);padding:6px 11px;border-radius:16px;font-size:12px;cursor:pointer;}
+
+  .video-list{display:flex;flex-direction:column;gap:10px;}
+  .video-card{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:12px;display:flex;gap:12px;}
+  .video-thumb{width:96px;height:64px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--surface-2);}
+  .video-info{flex:1;min-width:0;}
+  .video-title{font-size:13px;line-height:1.4;margin:0 0 6px;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .video-stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .video-stat{font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+  .outlier-badge{background:rgba(242,169,59,0.14);color:var(--ember);font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:6px;font-family:'JetBrains Mono',monospace;}
+  .channel-name{font-size:11px;color:var(--text-muted);margin-top:3px;}
+
+  .empty-state{text-align:center;padding:60px 20px;color:var(--text-muted);font-size:13.5px;line-height:1.6;}
+  footer{text-align:center;padding:30px 0 10px;font-size:11px;color:var(--text-muted);}
+  footer a{color:var(--ember-dim);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="radar-mark"></div>
+      <div class="brand-text">
+        <h1>Spark Radar</h1>
+        <p>YouTube trend scanner — free</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="search-card">
+    <div class="search-row">
+      <input type="text" id="keywordInput" placeholder="Keyword daalo... jaise 'free AI tool'">
+      <button class="scan-btn" id="scanBtn">Scan</button>
+    </div>
+    <div class="filters" id="dayFilters">
+      <button class="chip" data-days="7">7 din</button>
+      <button class="chip active" data-days="30">30 din</button>
+      <button class="chip" data-days="90">90 din</button>
+    </div>
+    <div class="filters" id="channelFilters" style="margin-top:8px;">
+      <button class="chip active" data-channel="cipherjd">Tech / AI</button>
+      <button class="chip" data-channel="mysticfear">Horror</button>
+      <button class="chip" data-channel="mindcontrol">Dark Truths</button>
+    </div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="loading" id="loadingBox">
+    <div class="loading-radar"></div>
+    <div class="loading-text" id="loadingText">Scanning YouTube...</div>
+  </div>
+
+  <div class="opp-card" id="oppCard">
+    <div class="opp-top">
+      <div class="opp-score" id="oppScore">--</div>
+      <div class="opp-meta">
+        <div class="opp-label" id="oppLabel">—</div>
+        <div class="opp-sub">Content Opportunity Score</div>
+      </div>
+    </div>
+    <div class="opp-reasoning" id="oppReasoning"></div>
+    <div class="opp-section-label">Suggested Hooks (tap to copy)</div>
+    <ul class="hook-list" id="hookList"></ul>
+    <div class="opp-section-label">Related Angles</div>
+    <div class="related-row" id="relatedRow"></div>
+  </div>
+
+  <div class="video-list" id="videoList"></div>
+
+  <div class="empty-state" id="emptyState">
+    Koi keyword daalo aur Scan dabao —<br>top YouTube videos, outliers, aur AI hooks yahan dikhenge.
+  </div>
+
+  <footer>Spark Radar · made by CipherJD</footer>
+</div>
+
+<script>
+const els = {
+  keywordInput: document.getElementById('keywordInput'),
+  scanBtn: document.getElementById('scanBtn'),
+  dayFilters: document.getElementById('dayFilters'),
+  channelFilters: document.getElementById('channelFilters'),
+  errorBox: document.getElementById('errorBox'),
+  loadingBox: document.getElementById('loadingBox'),
+  loadingText: document.getElementById('loadingText'),
+  oppCard: document.getElementById('oppCard'),
+  oppScore: document.getElementById('oppScore'),
+  oppLabel: document.getElementById('oppLabel'),
+  oppReasoning: document.getElementById('oppReasoning'),
+  hookList: document.getElementById('hookList'),
+  relatedRow: document.getElementById('relatedRow'),
+  videoList: document.getElementById('videoList'),
+  emptyState: document.getElementById('emptyState'),
+};
+
+let state = { days: 30, channel: 'cipherjd' };
+
+els.dayFilters.addEventListener('click', (e)=>{
+  if(e.target.classList.contains('chip')){
+    [...els.dayFilters.children].forEach(c=>c.classList.remove('active'));
+    e.target.classList.add('active');
+    state.days = parseInt(e.target.dataset.days);
+  }
+});
+els.channelFilters.addEventListener('click', (e)=>{
+  if(e.target.classList.contains('chip')){
+    [...els.channelFilters.children].forEach(c=>c.classList.remove('active'));
+    e.target.classList.add('active');
+    state.channel = e.target.dataset.channel;
+  }
+});
+els.scanBtn.addEventListener('click', runScan);
+els.keywordInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') runScan(); });
+
+function showError(msg){ els.errorBox.textContent = msg; els.errorBox.classList.add('show'); }
+function hideError(){ els.errorBox.classList.remove('show'); }
+function formatNum(n){
+  if(n >= 1000000) return (n/1000000).toFixed(1).replace(/\.0$/,'') + 'M';
+  if(n >= 1000) return (n/1000).toFixed(1).replace(/\.0$/,'') + 'K';
+  return String(n);
+}
+function daysAgo(dateStr){ return Math.max(1, Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)); }
+function escapeHtml(str){ const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+const loadingMessages = ["Scanning YouTube...", "Pulling video stats...", "Checking channel sizes...", "Finding outliers...", "Asking AI for hooks..."];
+let loadingInterval = null;
+function startLoading(){
+  els.loadingBox.classList.add('show');
+  els.emptyState.style.display = 'none';
+  els.oppCard.classList.remove('show');
+  els.videoList.innerHTML = '';
+  els.scanBtn.disabled = true;
+  let i = 0;
+  els.loadingText.textContent = loadingMessages[0];
+  loadingInterval = setInterval(()=>{ i = (i+1) % loadingMessages.length; els.loadingText.textContent = loadingMessages[i]; }, 1300);
+}
+function stopLoading(){ els.loadingBox.classList.remove('show'); els.scanBtn.disabled = false; clearInterval(loadingInterval); }
+
+async function runScan(){
+  hideError();
+  const keyword = els.keywordInput.value.trim();
+  if(!keyword){ showError('Pehle koi keyword daalo.'); return; }
+
+  startLoading();
+  try{
+    const res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword, days: state.days, channel: state.channel })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'Kuch galat ho gaya');
+
+    if(!data.videos || data.videos.length === 0){
+      stopLoading();
+      els.emptyState.style.display = 'block';
+      els.emptyState.textContent = 'Is keyword pe is time-range mein kuch nahi mila. Different keyword ya bada time-range try karo.';
+      return;
+    }
+    renderVideos(data.videos);
+    if(data.analysis) renderOpportunity(data.analysis);
+  }catch(err){
+    showError(err.message || 'Kuch galat ho gaya. Thodi der baad try karo.');
+  }finally{
+    stopLoading();
+  }
+}
+
+function renderVideos(videos){
+  els.videoList.innerHTML = videos.map(v => {
+    const isOutlier = v.outlierRatio && v.outlierRatio >= 5;
+    return `
+      <div class="video-card">
+        <img class="video-thumb" src="${v.thumb}" alt="">
+        <div class="video-info">
+          <p class="video-title">${escapeHtml(v.title)}</p>
+          <div class="video-stats">
+            <span class="video-stat">👁 ${formatNum(v.views)}</span>
+            <span class="video-stat">${daysAgo(v.publishedAt)}d ago</span>
+            ${isOutlier ? `<span class="outlier-badge">🔥 ${v.outlierRatio.toFixed(1)}x outlier</span>` : ''}
+          </div>
+          <div class="channel-name">${escapeHtml(v.channelTitle)}${v.subs ? ' · ' + formatNum(v.subs) + ' subs' : ''}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderOpportunity(a){
+  els.oppScore.textContent = a.score ?? '--';
+  els.oppLabel.textContent = a.scoreLabel || '—';
+  els.oppReasoning.textContent = a.reasoning || '';
+  els.hookList.innerHTML = (a.hooks || []).map(h => `
+    <li class="hook-item" data-text="${escapeHtml(h)}">${escapeHtml(h)}<span class="copied-tag">Copied</span></li>`).join('');
+  els.relatedRow.innerHTML = (a.relatedKeywords || []).map(k => `
+    <button class="related-chip" data-kw="${escapeHtml(k)}">${escapeHtml(k)}</button>`).join('');
+  els.oppCard.classList.add('show');
+
+  [...els.hookList.children].forEach(item => {
+    item.addEventListener('click', ()=>{
+      navigator.clipboard?.writeText(item.dataset.text);
+      item.classList.add('copied');
+      setTimeout(()=> item.classList.remove('copied'), 1500);
+    });
+  });
+  [...els.relatedRow.children].forEach(chip => {
+    chip.addEventListener('click', ()=>{ els.keywordInput.value = chip.dataset.kw; runScan(); });
+  });
+}
+</script>
+</body>
+</html>
+
